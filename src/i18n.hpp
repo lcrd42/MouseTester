@@ -31,6 +31,11 @@ enum class Str {
     ChatterThreshold, HintChatter, ColState, ColReleasePress, ColHold, Pressed, Released, ChatterLast,
     Wheel, NotchesUp, NotchesDown, QuickReversals, Tilt, HintWheel,
     ClickMove, ClickMoveMeasured, ClickMoveMoved, ClickMoveAvgMax, ClickMoveLast, HintClickMove, ResetButtons,
+    // Stability
+    TabStability, StabilityTest, StartTest, StopTest, TestRunning, TestFinished, TestIdle,
+    Dropouts, TipDropouts, LongestDropout, LowestRate, TipLowestRate, Disconnects, TipDisconnects,
+    RateOverTime, RateBySpeed, FullRateFrom, FullRateNone, HintRateBySpeed,
+    WakeUp, WakeMeasured, WakeLast, WakeWorst, HintWakeUp, ResetStability, TestDuration,
     Count
 };
 

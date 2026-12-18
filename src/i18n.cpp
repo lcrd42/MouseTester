@@ -571,6 +571,185 @@ const Row kStrings[] = {
     /* ResetButtons */ {"Reset buttons and wheel", "Azzera tasti e rotella", "Сбросить кнопки и колесо",
                         "Reiniciar botones y rueda", "Réinitialiser boutons et molette", "Tasten und Mausrad zurücksetzen",
                         "Reiniciar botões e roda", "重置按键和滚轮"},
+
+    // ---------------------------------------------------------------- stability
+    /* TabStability */ {"Stability", "Stabilità", "Стабильность", "Estabilidad", "Stabilité", "Stabilität",
+                        "Estabilidade", "稳定性"},
+    /* StabilityTest */ {"Stability test", "Test di stabilità", "Тест стабильности", "Prueba de estabilidad",
+                         "Test de stabilité", "Stabilitätstest", "Teste de estabilidade", "稳定性测试"},
+    /* StartTest */ {"Start test", "Avvia test", "Начать тест", "Iniciar prueba", "Lancer le test", "Test starten",
+                     "Iniciar teste", "开始测试"},
+    /* StopTest */ {"Stop test", "Ferma test", "Остановить тест", "Detener prueba", "Arrêter le test", "Test beenden",
+                    "Parar teste", "停止测试"},
+    /* TestRunning */ {"Testing: %.0f / %.0f s. Keep moving the mouse in fast circles.",
+                       "Test in corso: %.0f / %.0f s. Continua a muovere il mouse in cerchi veloci.",
+                       "Идёт тест: %.0f / %.0f с. Продолжайте быстро водить мышь по кругу.",
+                       "Probando: %.0f / %.0f s. Sigue moviendo el ratón en círculos rápidos.",
+                       "Test en cours : %.0f / %.0f s. Continuez à décrire des cercles rapides avec la souris.",
+                       "Test läuft: %.0f / %.0f s. Die Maus weiter schnell im Kreis bewegen.",
+                       "Testando: %.0f / %.0f s. Continue movendo o mouse em círculos rápidos.",
+                       "测试中：%.0f / %.0f 秒。请继续快速画圈移动鼠标。"},
+    /* TestFinished */ {"Test finished (%.0f s).", "Test terminato (%.0f s).", "Тест завершён (%.0f с).",
+                        "Prueba terminada (%.0f s).", "Test terminé (%.0f s).", "Test beendet (%.0f s).",
+                        "Teste concluído (%.0f s).", "测试完成（%.0f 秒）。"},
+    /* TestIdle */ {"Start the test, then move the mouse in fast circles for %d seconds without stopping.",
+                    "Avvia il test, poi muovi il mouse in cerchi veloci per %d secondi senza fermarti.",
+                    "Начните тест и %d с без остановки быстро водите мышь по кругу.",
+                    "Inicia la prueba y mueve el ratón en círculos rápidos durante %d segundos sin parar.",
+                    "Lancez le test, puis décrivez des cercles rapides avec la souris pendant %d secondes sans vous arrêter.",
+                    "Test starten und die Maus %d Sekunden lang ohne Pause schnell im Kreis bewegen.",
+                    "Inicie o teste e mova o mouse em círculos rápidos por %d segundos sem parar.",
+                    "开始测试，然后连续 %d 秒不停地快速画圈移动鼠标。"},
+    /* Dropouts */ {"Dropouts", "Cali", "Провалы", "Cortes", "Coupures", "Aussetzer", "Quedas", "掉线"},
+    /* TipDropouts */ {
+        "A pause in the packets while the mouse is moving fast, after which the movement goes on at a similar "
+        "speed: the hand did not stop, the packets did. Typical causes: wireless interference, receiver far from "
+        "the mouse or behind the PC, USB hub. Counted all the time; starting the test resets it.",
+        "Una pausa nei pacchetti mentre il mouse si muove veloce, dopo la quale il movimento continua a velocità "
+        "simile: non si è fermata la mano, si sono fermati i pacchetti. Cause tipiche: interferenze wireless, "
+        "ricevitore lontano dal mouse o dietro il PC, hub USB. Contati sempre; avviare il test li azzera.",
+        "Пауза в пакетах при быстром движении мыши, после которой движение продолжается с похожей скоростью: "
+        "остановилась не рука, а пакеты. Типичные причины: радиопомехи, приёмник далеко от мыши или за ПК, "
+        "USB-хаб. Считаются всегда; запуск теста обнуляет счётчик.",
+        "Una pausa en los paquetes mientras el ratón se mueve rápido, tras la cual el movimiento sigue a una "
+        "velocidad similar: no se paró la mano, se pararon los paquetes. Causas típicas: interferencias "
+        "inalámbricas, receptor lejos del ratón o detrás del PC, hub USB. Se cuentan siempre; iniciar la prueba "
+        "los pone a cero.",
+        "Une pause dans les paquets pendant que la souris bouge vite, après laquelle le mouvement reprend à une "
+        "vitesse proche : ce n'est pas la main qui s'est arrêtée, ce sont les paquets. Causes typiques : "
+        "interférences sans fil, récepteur loin de la souris ou derrière le PC, hub USB. Comptées en permanence ; "
+        "lancer le test les remet à zéro.",
+        "Eine Pause in den Paketen bei schneller Mausbewegung, nach der die Bewegung mit ähnlicher Geschwindigkeit "
+        "weitergeht: Nicht die Hand hat angehalten, sondern die Pakete. Typische Ursachen: Funkstörungen, "
+        "Empfänger weit von der Maus oder hinter dem PC, USB-Hub. Wird immer gezählt; der Teststart setzt sie "
+        "zurück.",
+        "Uma pausa nos pacotes enquanto o mouse se move rápido, depois da qual o movimento continua a uma "
+        "velocidade parecida: não foi a mão que parou, foram os pacotes. Causas típicas: interferência sem fio, "
+        "receptor longe do mouse ou atrás do PC, hub USB. Contadas sempre; iniciar o teste as zera.",
+        "鼠标快速移动时数据包出现的停顿，之后移动以相近的速度继续：停下的不是手，而是数据包。常见原因：无线干扰、"
+        "接收器离鼠标太远或位于机箱后方、USB 集线器。始终计数；开始测试会将其清零。"},
+    /* LongestDropout */ {"Longest dropout", "Calo più lungo", "Самый длинный провал", "Corte más largo",
+                          "Coupure la plus longue", "Längster Aussetzer", "Queda mais longa", "最长掉线"},
+    /* LowestRate */ {"Lowest rate (moving fast)", "Rate minimo (movimento veloce)", "Мин. частота (быстрое движение)",
+                      "Tasa mínima (movimiento rápido)", "Taux minimal (mouvement rapide)",
+                      "Niedrigste Rate (schnelle Bewegung)", "Taxa mínima (movimento rápido)", "最低回报率（快速移动）"},
+    /* TipLowestRate */ {
+        "Lowest rate among the 100 ms steps of the test in which the mouse moved fast enough to report in every "
+        "poll (1.5+ counts per packet). A good mouse stays at its nominal rate.",
+        "Rate più basso tra i passi da 100 ms del test in cui il mouse si muoveva abbastanza veloce da riportare "
+        "a ogni poll (1,5+ count per pacchetto). Un buon mouse resta al suo rate nominale.",
+        "Самая низкая частота среди 100-мс шагов теста, в которых мышь двигалась достаточно быстро, чтобы "
+        "отвечать на каждый опрос (1,5+ counts на пакет). Хорошая мышь держит номинальную частоту.",
+        "Tasa más baja entre los pasos de 100 ms de la prueba en los que el ratón se movía lo bastante rápido para "
+        "informar en cada sondeo (1,5+ counts por paquete). Un buen ratón se mantiene en su tasa nominal.",
+        "Taux le plus bas parmi les pas de 100 ms du test où la souris bougeait assez vite pour répondre à chaque "
+        "interrogation (1,5+ count par paquet). Une bonne souris reste à son taux nominal.",
+        "Niedrigste Rate unter den 100-ms-Schritten des Tests, in denen sich die Maus schnell genug bewegte, um bei "
+        "jeder Abfrage zu melden (1,5+ Counts pro Paket). Eine gute Maus bleibt bei ihrer Nennrate.",
+        "Taxa mais baixa entre os passos de 100 ms do teste em que o mouse se movia rápido o bastante para "
+        "responder a cada polling (1,5+ counts por pacote). Um bom mouse fica na sua taxa nominal.",
+        "测试中鼠标移动速度足以在每次轮询都上报（每包 1.5+ counts）的各个 100 ms 区间里的最低回报率。好的鼠标会保持标称回报率。"},
+    /* Disconnects */ {"Disconnections", "Disconnessioni", "Отключения", "Desconexiones", "Déconnexions",
+                       "Trennungen", "Desconexões", "断开连接"},
+    /* TipDisconnects */ {
+        "Times Windows reported the mouse as removed (cable, Bluetooth or the receiver itself). A wireless mouse "
+        "that loses the receiver's signal shows up as dropouts instead.",
+        "Volte in cui Windows ha segnalato il mouse come scollegato (cavo, Bluetooth o il ricevitore stesso). Un "
+        "mouse wireless che perde il segnale del ricevitore compare invece come calo.",
+        "Сколько раз Windows сообщила об отключении мыши (кабель, Bluetooth или сам приёмник). Беспроводная мышь, "
+        "потерявшая сигнал приёмника, отображается как провал.",
+        "Veces que Windows informó que el ratón se desconectó (cable, Bluetooth o el propio receptor). Un ratón "
+        "inalámbrico que pierde la señal del receptor aparece como corte.",
+        "Nombre de fois où Windows a signalé la souris comme retirée (câble, Bluetooth ou le récepteur lui-même). "
+        "Une souris sans fil qui perd le signal du récepteur apparaît plutôt comme une coupure.",
+        "Wie oft Windows die Maus als entfernt gemeldet hat (Kabel, Bluetooth oder der Empfänger selbst). Eine "
+        "Funkmaus, die das Signal des Empfängers verliert, erscheint stattdessen als Aussetzer.",
+        "Vezes em que o Windows informou o mouse como removido (cabo, Bluetooth ou o próprio receptor). Um mouse "
+        "sem fio que perde o sinal do receptor aparece como queda.",
+        "Windows 报告鼠标被移除的次数（线缆、蓝牙或接收器本身）。无线鼠标丢失接收器信号时会显示为掉线。"},
+    /* RateOverTime */ {"Rate during the test (100 ms steps)", "Rate durante il test (passi da 100 ms)",
+                        "Частота во время теста (шаги 100 мс)", "Tasa durante la prueba (pasos de 100 ms)",
+                        "Taux pendant le test (pas de 100 ms)", "Rate während des Tests (100-ms-Schritte)",
+                        "Taxa durante o teste (passos de 100 ms)", "测试期间的回报率（100 ms 区间）"},
+    /* RateBySpeed */ {"Rate by speed", "Rate in base alla velocità", "Частота в зависимости от скорости",
+                       "Tasa según la velocidad", "Taux selon la vitesse", "Rate nach Geschwindigkeit",
+                       "Taxa conforme a velocidade", "回报率与速度"},
+    /* FullRateFrom */ {"Full rate from %.1f cm/s (at %d DPI)", "Rate pieno da %.1f cm/s (a %d DPI)",
+                        "Полная частота от %.1f см/с (при %d DPI)", "Tasa completa desde %.1f cm/s (a %d DPI)",
+                        "Taux complet dès %.1f cm/s (à %d DPI)", "Volle Rate ab %.1f cm/s (bei %d DPI)",
+                        "Taxa completa a partir de %.1f cm/s (a %d DPI)", "从 %.1f cm/s 起达到满回报率（%d DPI）"},
+    /* FullRateNone */ {"Full rate not reached yet: move the mouse faster.",
+                        "Rate pieno non ancora raggiunto: muovi il mouse più veloce.",
+                        "Полная частота ещё не достигнута: двигайте мышь быстрее.",
+                        "Aún no se alcanza la tasa completa: mueve el ratón más rápido.",
+                        "Taux complet pas encore atteint : bougez la souris plus vite.",
+                        "Volle Rate noch nicht erreicht: die Maus schneller bewegen.",
+                        "Taxa completa ainda não atingida: mova o mouse mais rápido.",
+                        "尚未达到满回报率：请更快地移动鼠标。"},
+    /* HintRateBySpeed */ {
+        "Bars: rate measured at each speed. Grey line: the most a mouse can send at that speed, since every packet "
+        "carries at least 1 count. A good mouse follows the line up to its nominal rate; bars well below the line "
+        "mean the mouse lowers its rate. Speeds use the DPI set in the DPI tab.",
+        "Barre: rate misurato a ogni velocità. Linea grigia: il massimo che un mouse può mandare a quella velocità, "
+        "perché ogni pacchetto porta almeno 1 count. Un buon mouse segue la linea fino al suo rate nominale; barre "
+        "molto sotto la linea indicano che il mouse abbassa il rate. Le velocità usano i DPI impostati nella scheda DPI.",
+        "Столбцы: частота, измеренная на каждой скорости. Серая линия: максимум, который мышь может отправить на "
+        "этой скорости, ведь каждый пакет несёт хотя бы 1 count. Хорошая мышь следует линии до номинальной "
+        "частоты; столбцы намного ниже линии означают, что мышь снижает частоту. Скорости используют DPI из "
+        "вкладки DPI.",
+        "Barras: tasa medida a cada velocidad. Línea gris: lo máximo que un ratón puede enviar a esa velocidad, ya "
+        "que cada paquete lleva al menos 1 count. Un buen ratón sigue la línea hasta su tasa nominal; barras muy "
+        "por debajo indican que el ratón reduce la tasa. Las velocidades usan los DPI de la pestaña DPI.",
+        "Barres : taux mesuré à chaque vitesse. Ligne grise : le maximum qu'une souris peut envoyer à cette "
+        "vitesse, puisque chaque paquet porte au moins 1 count. Une bonne souris suit la ligne jusqu'à son taux "
+        "nominal ; des barres bien en dessous signifient que la souris réduit son taux. Les vitesses utilisent les "
+        "DPI de l'onglet DPI.",
+        "Balken: gemessene Rate bei jeder Geschwindigkeit. Graue Linie: das Maximum, das eine Maus bei dieser "
+        "Geschwindigkeit senden kann, da jedes Paket mindestens 1 Count trägt. Eine gute Maus folgt der Linie bis "
+        "zu ihrer Nennrate; Balken weit darunter bedeuten, dass die Maus ihre Rate senkt. Die Geschwindigkeiten "
+        "nutzen die DPI aus dem DPI-Tab.",
+        "Barras: taxa medida em cada velocidade. Linha cinza: o máximo que um mouse pode enviar nessa velocidade, "
+        "já que cada pacote leva pelo menos 1 count. Um bom mouse segue a linha até a sua taxa nominal; barras bem "
+        "abaixo indicam que o mouse reduz a taxa. As velocidades usam o DPI definido na aba DPI.",
+        "柱：各速度下测得的回报率。灰线：该速度下鼠标最多能发送的数据包数，因为每个数据包至少携带 1 个 count。"
+        "好的鼠标会沿着这条线一直达到标称回报率；柱明显低于线说明鼠标降低了回报率。速度按 DPI 选项卡中设置的 DPI 计算。"},
+    /* WakeUp */ {"Start after a pause", "Partenza dopo una pausa", "Старт после паузы", "Arranque tras una pausa",
+                  "Démarrage après une pause", "Start nach einer Pause", "Partida após uma pausa", "停顿后的启动"},
+    /* WakeMeasured */ {"Starts measured", "Partenze misurate", "Измерено стартов", "Arranques medidos",
+                        "Démarrages mesurés", "Gemessene Starts", "Partidas medidas", "已测启动"},
+    /* WakeLast */ {"Last start", "Ultima partenza", "Последний старт", "Último arranque", "Dernier démarrage",
+                    "Letzter Start", "Última partida", "上次启动"},
+    /* WakeWorst */ {"Slowest start", "Partenza più lenta", "Самый медленный старт", "Arranque más lento",
+                     "Démarrage le plus lent", "Langsamster Start", "Partida mais lenta", "最慢启动"},
+    /* HintWakeUp */ {
+        "Leave the mouse still for at least 1 second, then move it sharply. The rate is measured in the first "
+        "300 ms, as soon as the mouse is fast enough to report in every poll: some wireless mice start at a lower "
+        "rate to save power. Starts that are too slow are not counted.",
+        "Lascia il mouse fermo per almeno 1 secondo, poi muovilo di scatto. Il rate si misura nei primi 300 ms, "
+        "appena il mouse è abbastanza veloce da riportare a ogni poll: alcuni mouse wireless partono a un rate più "
+        "basso per risparmiare energia. Le partenze troppo lente non vengono contate.",
+        "Оставьте мышь неподвижной хотя бы на 1 секунду, затем резко сдвиньте. Частота измеряется в первые 300 мс, "
+        "как только мышь движется достаточно быстро, чтобы отвечать на каждый опрос: некоторые беспроводные мыши "
+        "стартуют с пониженной частотой для экономии энергии. Слишком медленные старты не учитываются.",
+        "Deja el ratón quieto al menos 1 segundo y luego muévelo de golpe. La tasa se mide en los primeros 300 ms, "
+        "en cuanto el ratón va lo bastante rápido para informar en cada sondeo: algunos ratones inalámbricos "
+        "arrancan a una tasa menor para ahorrar energía. Los arranques demasiado lentos no se cuentan.",
+        "Laissez la souris immobile au moins 1 seconde, puis déplacez-la d'un coup. Le taux est mesuré dans les "
+        "300 premières ms, dès que la souris va assez vite pour répondre à chaque interrogation : certaines souris "
+        "sans fil démarrent à un taux plus bas pour économiser l'énergie. Les démarrages trop lents ne sont pas comptés.",
+        "Die Maus mindestens 1 Sekunde ruhig liegen lassen, dann ruckartig bewegen. Die Rate wird in den ersten "
+        "300 ms gemessen, sobald die Maus schnell genug ist, um bei jeder Abfrage zu melden: Manche Funkmäuse "
+        "starten zum Stromsparen mit niedrigerer Rate. Zu langsame Starts werden nicht gezählt.",
+        "Deixe o mouse parado por pelo menos 1 segundo e depois mova-o de repente. A taxa é medida nos primeiros "
+        "300 ms, assim que o mouse estiver rápido o bastante para responder a cada polling: alguns mouses sem fio "
+        "começam com uma taxa menor para economizar energia. Partidas lentas demais não são contadas.",
+        "让鼠标静止至少 1 秒，然后猛地移动。回报率在最初 300 ms 内测量，一旦鼠标速度足以在每次轮询都上报即开始计算："
+        "部分无线鼠标为省电会以较低回报率启动。过慢的启动不计入。"},
+    /* ResetStability */ {"Reset stability", "Azzera stabilità", "Сбросить стабильность", "Reiniciar estabilidad",
+                          "Réinitialiser la stabilité", "Stabilität zurücksetzen", "Reiniciar estabilidade",
+                          "重置稳定性"},
+    /* TestDuration */ {"Duration (s)", "Durata (s)", "Длительность (с)", "Duración (s)", "Durée (s)", "Dauer (s)",
+                        "Duração (s)", "时长（秒）"},
 };
 static_assert(sizeof(kStrings) / sizeof(kStrings[0]) == size_t(Str::Count), "one row per Str id");
 

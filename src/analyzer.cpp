@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 namespace {
 constexpr double kMotionGapUs = 50'000.0; // beyond 50 ms we consider the mouse stopped
@@ -17,6 +18,11 @@ constexpr double kClickTailMs = 20.0;
 }
 
 void Analyzer::process(const MouseEvent& e) {
+    if (e.change) {
+        // Windows also reports every device already connected when capture starts: only removals count.
+        if (e.change == 2 && (!deviceFilter || e.device == deviceFilter)) ++disconnects;
+        return;
+    }
     ++devicePackets[e.device];
     if (deviceFilter && e.device != deviceFilter) return;
 
@@ -28,6 +34,7 @@ void Analyzer::process(const MouseEvent& e) {
 void Analyzer::processMotion(const MouseEvent& e) {
     ++movePackets;
     lastSecond_.push_back(e.qpc);
+    stabilityMotion(e);
 
     const bool continuous = lastMoveQpc_ && toUs(e.qpc - lastMoveQpc_) < kMotionGapUs;
 
@@ -197,6 +204,7 @@ void Analyzer::clickFinish(int64_t nowQpc) {
 void Analyzer::refresh(int64_t nowQpc) {
     nowQpc_ = nowQpc;
     clickFinish(nowQpc);
+    if (testOn_) testAdvance(nowQpc); // steps without packets close too
     const int64_t oneSecond = int64_t(freq_);
     while (!lastSecond_.empty() && nowQpc - lastSecond_.front() > oneSecond) lastSecond_.pop_front();
     packetsLastSecond = double(lastSecond_.size());
@@ -238,6 +246,149 @@ void Analyzer::refresh(int64_t nowQpc) {
     stats.batchedPct = 100.0 * double(batched) / double(n);
 }
 
+// ---------------------------------------------------------------- stability
+double Analyzer::speedBinLow(int i) {
+    return kSpeedMin * std::pow(kSpeedMax / kSpeedMin, double(i) / kSpeedBins);
+}
+
+void Analyzer::stabilityMotion(const MouseEvent& e) {
+    const double c = double(std::max(std::abs(e.dx), std::abs(e.dy)));
+    const int64_t prev = lastMoveQpc_;
+    const double gapMs = prev ? toMs(e.qpc - prev) : 1e9;
+
+    if (testOn_) {
+        testAdvance(e.qpc);
+        if (testOn_) {
+            ++step_.packets;
+            step_.counts += c;
+        }
+    }
+
+    // --- Dropouts ---
+    // A pending pause is confirmed if, in the 10 ms after it, the mouse moves at 40%+ of its
+    // speed before the pause: a hand that stopped would restart from zero.
+    if (pending_.active) {
+        pending_.counts += c;
+        const double el = toMs(e.qpc - pending_.resumeQpc);
+        if (el >= 10.0) {
+            if (pending_.counts * 1000.0 / el >= 0.4 * pending_.preSpeed) recordDropout(pending_.gapMs);
+            pending_.active = false;
+        }
+    }
+    // A new pause, right after a window in which the mouse was fast and sending at a good rate.
+    const bool fastBefore = lastWin_.endQpc && prev && toMs(prev - lastWin_.endQpc) <= 25.0 &&
+                            lastWin_.speed >= 1000.0 && lastWin_.rate >= 500.0;
+    if (fastBefore) {
+        const double minGapMs = std::max(5.0, 10000.0 / lastWin_.rate); // 10 polls, at least 5 ms
+        if (gapMs >= minGapMs && gapMs <= 1000.0) {
+            // The movement made during the pause arriving all at once also proves the hand kept moving.
+            if (c >= 0.5 * lastWin_.speed * gapMs / 1000.0) recordDropout(gapMs);
+            else pending_ = {true, e.qpc, gapMs, lastWin_.speed, c};
+        }
+    }
+
+    // --- Rate by speed: 20 ms windows of continuous movement ---
+    if (gapMs * 1000.0 > kMotionGapUs) {
+        speedWin_ = Window{e.qpc}; // this packet only marks the start
+    } else {
+        ++speedWin_.packets;
+        speedWin_.counts += c;
+        const double el = toMs(e.qpc - speedWin_.startQpc);
+        if (el >= 20.0) {
+            const double speed = speedWin_.counts * 1000.0 / el;
+            const double rate = speedWin_.packets * 1000.0 / el;
+            if (speed >= kSpeedMin && speed < kSpeedMax) {
+                const int i = std::clamp(int(std::log(speed / kSpeedMin) / std::log(kSpeedMax / kSpeedMin) * kSpeedBins),
+                                         0, kSpeedBins - 1);
+                speedBins[i].sumHz += rate;
+                ++speedBins[i].n;
+            }
+            lastWin_ = {e.qpc, speed, rate};
+            speedWin_ = Window{e.qpc};
+        }
+    }
+
+    // --- Start after a pause ---
+    if (gapMs >= 1000.0) {
+        wake_ = Wake{true, e.qpc, Window{e.qpc}};
+    } else if (wake_.active) {
+        Window& w = wake_.sub;
+        ++w.packets;
+        w.counts += c;
+        const double el = toMs(e.qpc - w.startQpc);
+        if (el >= 20.0) {
+            if (w.packets >= 3 && w.counts / w.packets >= kFastSpeed) {
+                // Fast enough to report in every poll: the packet rate is the mouse's rate.
+                const double hz = w.packets * 1000.0 / el;
+                ++wakeSamples;
+                wakeLastHz = hz;
+                wakeWorstHz = wakeWorstHz < 0 ? hz : std::min(wakeWorstHz, hz);
+                wake_.active = false;
+            } else {
+                w = Window{e.qpc}; // still too slow: try the next 20 ms
+            }
+        }
+        if (wake_.active && toMs(e.qpc - wake_.firstQpc) > 300.0) wake_.active = false; // started too slowly
+    }
+}
+
+void Analyzer::recordDropout(double gapMs) {
+    ++dropouts;
+    dropoutLastMs = gapMs;
+    dropoutMaxMs = std::max(dropoutMaxMs, gapMs);
+}
+
+void Analyzer::testAdvance(int64_t nowQpc) {
+    const int64_t stepTicks = int64_t(freq_ * kTestStepMs / 1000.0);
+    const size_t steps = size_t(testSeconds * 1000.0 / kTestStepMs);
+    while (testOn_ && nowQpc - step_.startQpc >= stepTicks) {
+        const double hz = step_.packets * 1000.0 / kTestStepMs;
+        testRate.push_back(float(hz));
+        if (step_.packets && step_.counts / step_.packets >= kFastSpeed)
+            testLowestFastHz = testLowestFastHz < 0 ? hz : std::min(testLowestFastHz, hz);
+        step_ = Window{step_.startQpc + stepTicks};
+        if (testRate.size() >= steps) testOn_ = false;
+    }
+}
+
+void Analyzer::startTest() {
+    testRate.clear();
+    testLowestFastHz = -1;
+    dropouts = 0;
+    dropoutMaxMs = 0;
+    dropoutLastMs = -1;
+    disconnects = 0;
+    pending_ = {};
+    step_ = Window{nowQpc_};
+    testStartQpc_ = nowQpc_;
+    testOn_ = true;
+}
+
+double Analyzer::testElapsed() const {
+    if (testOn_) return std::min(testSeconds, double(nowQpc_ - testStartQpc_) / freq_);
+    return double(testRate.size()) * kTestStepMs / 1000.0;
+}
+
+void Analyzer::resetStability() {
+    speedBins = {};
+    dropouts = 0;
+    dropoutMaxMs = 0;
+    dropoutLastMs = -1;
+    disconnects = 0;
+    wakeSamples = 0;
+    wakeLastHz = wakeWorstHz = -1;
+    testOn_ = false;
+    testStartQpc_ = 0;
+    testRate.clear();
+    testLowestFastHz = -1;
+    speedWin_ = {};
+    lastWin_ = {};
+    pending_ = {};
+    wake_ = {};
+    step_ = {};
+}
+
+// ---------------------------------------------------------------- stroke fit
 void Analyzer::strokeAdd(double x, double y) {
     StrokeSums& s = stroke_;
     if (s.n == 0) { s.ox = x; s.oy = y; }

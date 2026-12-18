@@ -14,9 +14,11 @@
 namespace {
 
 const ImVec4 kAccent(0.30f, 0.76f, 1.00f, 1.00f);
-const ImVec4 kGood(0.35f, 0.85f, 0.55f, 1.00f);
-const ImVec4 kWarn(1.00f, 0.72f, 0.30f, 1.00f);
-const ImVec4 kBad(1.00f, 0.40f, 0.40f, 1.00f);
+const ImVec4 kGood(0.30f, 0.76f, 0.54f, 1.00f);
+const ImVec4 kWarn(0.84f, 0.64f, 0.31f, 1.00f);
+const ImVec4 kBad(0.90f, 0.28f, 0.30f, 1.00f);
+
+ImFont* g_mono = nullptr; // UiState::fontMono, set at the start of every frame
 
 // Translated label with a fixed ImGui ID ("text###tag"), so tabs and widgets keep
 // their state when the language changes.
@@ -29,11 +31,18 @@ const char* L(Str id, const char* tag) {
 }
 
 void SectionTitle(const char* text) {
-    ImGui::PushStyleColor(ImGuiCol_Text, kAccent);
     ImGui::TextUnformatted(text);
-    ImGui::PopStyleColor();
     ImGui::Separator();
     ImGui::Spacing();
+}
+
+// Secondary action (resets): text only, a surface appears on hover.
+bool QuietButton(const char* label, const ImVec2& size = ImVec2(0, 0)) {
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    const bool pressed = ImGui::Button(label, size);
+    ImGui::PopStyleColor(2);
+    return pressed;
 }
 
 void Hint(const char* text) {
@@ -56,8 +65,10 @@ void Stat(const char* label, const char* value, const ImVec4* color = nullptr, c
     ImGui::TableNextColumn();
     ImGui::BeginGroup();
     ImGui::TextDisabled("%s", label);
+    if (g_mono) ImGui::PushFont(g_mono);
     if (color) ImGui::TextColored(*color, "%s", value);
     else ImGui::TextUnformatted(value);
+    if (g_mono) ImGui::PopFont();
     ImGui::EndGroup();
     if (tip) Explain(tip);
 }
@@ -155,12 +166,10 @@ void YAxisMicros(double maxUs, double refUs) {
 
 // ---------------------------------------------------------------- left panel
 void DrawLeftPanel(Analyzer& a, UiState& s, double dt) {
-    ImGui::PushFont(s.fontBig);
-    ImGui::TextColored(kAccent, "MOUSE TESTER");
-    ImGui::PopFont();
+    ImGui::TextUnformatted("Mouse Tester");
     ImGui::SameLine();
-    ImGui::SetCursorPosY(ImGui::GetCursorPosY() + s.fontBig->FontSize * 0.4f);
-    ImGui::TextDisabled("v" APP_VERSION_STR);
+    ImGui::TextDisabled(APP_VERSION_STR);
+    ImGui::Spacing();
     ImGui::Spacing();
 
     // Device selection
@@ -259,7 +268,7 @@ void DrawLeftPanel(Analyzer& a, UiState& s, double dt) {
             s.exportStatus = int(s.exportOk ? Str::ReportSaved : Str::ReportFailed);
         }
     }
-    if (ImGui::Button(L(Str::ResetAll, "resetall"), ImVec2(-FLT_MIN, 0))) a.resetAll();
+    if (QuietButton(L(Str::ResetAll, "resetall"), ImVec2(-FLT_MIN, 0))) a.resetAll();
 }
 
 // ---------------------------------------------------------------- polling tab
@@ -334,7 +343,7 @@ void DrawPollingTab(Analyzer& a, UiState& s) {
     ImGui::Spacing();
     Hint(T(Str::HintPollSpeed));
     Hint(T(Str::HintBatched));
-    if (ImGui::Button(L(Str::ResetPolling, "resetpolling"))) a.resetPolling();
+    if (QuietButton(L(Str::ResetPolling, "resetpolling"))) a.resetPolling();
     ImGui::SameLine();
     if (ImGui::Button(L(Str::ExportIntervals, "exportcsv"))) {
         const std::wstring path = AskSavePath(L"polling-intervals.csv", L"CSV file (*.csv)\0*.csv\0", L"csv");
@@ -559,7 +568,7 @@ void DrawSensorTab(Analyzer& a, UiState& s) {
     DrawPath(a, s, ImVec2(ImGui::GetContentRegionAvail().x, h));
     Hint(T(Str::HintPath));
     Hint(T(Str::HintContinuity));
-    if (ImGui::Button(L(Str::ResetSensor, "resetsensor"))) a.resetSensor();
+    if (QuietButton(L(Str::ResetSensor, "resetsensor"))) a.resetSensor();
 }
 
 // ---------------------------------------------------------------- DPI tab
@@ -742,7 +751,197 @@ void DrawClickTab(Analyzer& a, UiState& s) {
         ImGui::EndTable();
     }
     Hint(T(Str::HintClickMove));
-    if (ImGui::Button(L(Str::ResetButtons, "resetbuttons"))) a.resetButtons();
+    if (QuietButton(L(Str::ResetButtons, "resetbuttons"))) a.resetButtons();
+}
+
+// ---------------------------------------------------------------- stability tab
+// Nominal rate: from the polling measurement, otherwise from the best speed bin. 0 if unknown.
+int StabilityNominal(const Analyzer& a) {
+    if (a.stats.count > 100 && a.stats.meanUs > 0)
+        if (const int n = NearestStandardRate(1e6 / a.stats.meanUs)) return n;
+    double best = 0;
+    for (const auto& b : a.speedBins)
+        if (b.n >= 3) best = std::max(best, b.sumHz / b.n);
+    return NearestStandardRate(best);
+}
+
+// Vertical axis in Hz inside the last plot, with a highlighted line on the nominal rate.
+void YAxisHz(double maxHz, int refHz) {
+    const PlotArea r = LastPlotArea();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImU32 grid = ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.30f);
+    const ImU32 text = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+    const float h = r.max.y - r.min.y;
+    const float lh = ImGui::GetTextLineHeight();
+
+    const double step = NiceStep(maxHz, 4);
+    for (double v = step; v < maxHz; v += step) {
+        const float y = r.max.y - float(v / maxHz) * h;
+        dl->AddLine(ImVec2(r.min.x, y), ImVec2(r.max.x, y), grid);
+        char t[32];
+        std::snprintf(t, sizeof(t), "%.0f Hz", v);
+        dl->AddText(ImVec2(r.min.x + 4.0f, std::max(r.min.y, y - lh)), text, t);
+    }
+    if (refHz > 0 && refHz < maxHz) {
+        const ImU32 accent = ImGui::ColorConvertFloat4ToU32(kAccent);
+        const float y = r.max.y - float(refHz / maxHz) * h;
+        dl->AddLine(ImVec2(r.min.x, y), ImVec2(r.max.x, y), accent, 1.5f);
+        char t[32];
+        std::snprintf(t, sizeof(t), "%d Hz", refHz);
+        const float tw = ImGui::CalcTextSize(t).x;
+        dl->AddText(ImVec2(r.max.x - tw - 4.0f, std::max(r.min.y, y - lh)), accent, t);
+    }
+}
+
+// Packet rate by speed: bars = measured, line = the most a mouse can send (one packet per count,
+// up to the nominal rate). Logarithmic speed axis, labelled in cm/s at the DPI set in the DPI tab.
+void DrawRateBySpeed(const Analyzer& a, const UiState& s, int nominal, float h) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float w = ImGui::GetContentRegionAvail().x;
+    const ImVec2 p0 = ImGui::GetCursorScreenPos();
+    const ImVec2 p1(p0.x + w, p0.y + h);
+    ImGui::Dummy(ImVec2(w, h + ImGui::GetTextLineHeightWithSpacing())); // plot + row of labels
+    dl->AddRectFilled(p0, p1, ImGui::GetColorU32(ImGuiCol_FrameBg), ImGui::GetStyle().FrameRounding);
+
+    double maxHz = nominal;
+    for (const auto& b : a.speedBins)
+        if (b.n) maxHz = std::max(maxHz, b.sumHz / b.n);
+    if (maxHz <= 0) maxHz = 1000;
+    maxHz *= 1.15;
+    const double lmin = std::log(Analyzer::kSpeedMin), lmax = std::log(Analyzer::kSpeedMax);
+    auto xOf = [&](double v) { return p0.x + float((std::log(v) - lmin) / (lmax - lmin)) * w; };
+    auto yOf = [&](double hz) { return p1.y - float(std::min(hz, maxHz) / maxHz) * h; };
+    const ImU32 grid = ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.30f);
+    const ImU32 text = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+    const float lh = ImGui::GetTextLineHeight();
+
+    const double step = NiceStep(maxHz, 4);
+    for (double v = step; v < maxHz; v += step) {
+        const float y = yOf(v);
+        dl->AddLine(ImVec2(p0.x, y), ImVec2(p1.x, y), grid);
+        char t[32];
+        std::snprintf(t, sizeof(t), "%.0f Hz", v);
+        dl->AddText(ImVec2(p0.x + 4.0f, y - lh), text, t);
+    }
+
+    const double dpi = std::max(1, s.dpiConfigured);
+    static const double kCm[] = {0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000};
+    for (double cm : kCm) {
+        const double v = cm * dpi / 2.54; // counts/s
+        if (v <= Analyzer::kSpeedMin || v >= Analyzer::kSpeedMax) continue;
+        const float x = xOf(v);
+        dl->AddLine(ImVec2(x, p0.y), ImVec2(x, p1.y), grid);
+        char t[32];
+        std::snprintf(t, sizeof(t), "%g cm/s", cm);
+        const float tw = ImGui::CalcTextSize(t).x;
+        dl->AddText(ImVec2(std::clamp(x - tw * 0.5f, p0.x, p1.x - tw), p1.y + 2.0f), text, t);
+    }
+
+    // Bars; bins with fewer than 3 windows are drawn faint.
+    const ImU32 bar = ImGui::ColorConvertFloat4ToU32(kAccent);
+    const ImU32 barFew = ImGui::ColorConvertFloat4ToU32(ImVec4(kAccent.x, kAccent.y, kAccent.z, 0.35f));
+    for (int i = 0; i < Analyzer::kSpeedBins; ++i) {
+        const auto& b = a.speedBins[i];
+        if (!b.n) continue;
+        const float x0 = xOf(Analyzer::speedBinLow(i)) + 2.0f, x1 = xOf(Analyzer::speedBinLow(i + 1)) - 2.0f;
+        dl->AddRectFilled(ImVec2(x0, yOf(b.sumHz / b.n)), ImVec2(x1, p1.y), b.n >= 3 ? bar : barFew);
+    }
+
+    ImVec2 pts[65];
+    for (int k = 0; k <= 64; ++k) {
+        const double v = std::exp(lmin + (lmax - lmin) * k / 64.0);
+        pts[k] = ImVec2(xOf(v), yOf(nominal ? std::min<double>(v, nominal) : v));
+    }
+    dl->AddPolyline(pts, 65, ImGui::GetColorU32(ImGuiCol_Text, 0.55f), ImDrawFlags_None, 2.0f);
+}
+
+void DrawStabilityTab(Analyzer& a, UiState& s) {
+    const int nominal = StabilityNominal(a);
+    auto rateColor = [&](double hz) -> const ImVec4* {
+        if (!nominal) return nullptr;
+        return hz >= 0.9 * nominal ? &kGood : hz >= 0.5 * nominal ? &kWarn : &kBad;
+    };
+    char buf[48];
+
+    // --- Timed test ---
+    SectionTitle(T(Str::StabilityTest));
+    if (a.testRunning()) {
+        if (ImGui::Button(L(Str::StopTest, "stoptest"))) a.stopTest();
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(kAccent, T(Str::TestRunning), a.testElapsed(), a.testSeconds);
+    } else {
+        if (ImGui::Button(L(Str::StartTest, "starttest"))) a.startTest();
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled("%s", T(Str::TestDuration));
+        ImGui::SameLine();
+        int secs = int(a.testSeconds);
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6.0f);
+        if (ImGui::InputInt("##testsecs", &secs, 1, 5)) a.testSeconds = std::clamp(secs, 1, 300);
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        if (!a.testRate.empty()) ImGui::TextDisabled(T(Str::TestFinished), a.testElapsed());
+        else ImGui::TextDisabled(T(Str::TestIdle), int(a.testSeconds));
+    }
+    ImGui::Spacing();
+    if (ImGui::BeginTable("stability", 4, ImGuiTableFlags_SizingStretchSame)) {
+        std::snprintf(buf, sizeof(buf), "%llu", (unsigned long long)a.dropouts);
+        Stat(T(Str::Dropouts), buf, a.dropouts == 0 ? &kGood : a.dropouts <= 2 ? &kWarn : &kBad, T(Str::TipDropouts));
+        if (a.dropouts) std::snprintf(buf, sizeof(buf), "%.1f ms", a.dropoutMaxMs);
+        else std::snprintf(buf, sizeof(buf), "-");
+        Stat(T(Str::LongestDropout), buf);
+        if (a.testLowestFastHz >= 0) std::snprintf(buf, sizeof(buf), "%.0f Hz", a.testLowestFastHz);
+        else std::snprintf(buf, sizeof(buf), "-");
+        Stat(T(Str::LowestRate), buf, a.testLowestFastHz >= 0 ? rateColor(a.testLowestFastHz) : nullptr,
+             T(Str::TipLowestRate));
+        std::snprintf(buf, sizeof(buf), "%llu", (unsigned long long)a.disconnects);
+        Stat(T(Str::Disconnects), buf, a.disconnects ? &kBad : &kGood, T(Str::TipDisconnects));
+        ImGui::EndTable();
+    }
+
+    ImGui::Spacing();
+    SectionTitle(T(Str::RateOverTime));
+    double maxHz = nominal;
+    for (float v : a.testRate) maxHz = std::max(maxHz, double(v));
+    if (maxHz <= 0) maxHz = 1000;
+    maxHz *= 1.15;
+    ImGui::PlotLines("##testrate", a.testRate.data(), (int)a.testRate.size(), 0, nullptr, 0.0f, float(maxHz),
+                     ImVec2(-FLT_MIN, 150.0f * s.scale));
+    YAxisHz(maxHz, nominal);
+
+    // --- Rate by speed ---
+    ImGui::Spacing();
+    SectionTitle(T(Str::RateBySpeed));
+    DrawRateBySpeed(a, s, nominal, 190.0f * s.scale);
+    int full = -1;
+    for (int i = 0; nominal && i < Analyzer::kSpeedBins; ++i) {
+        const auto& b = a.speedBins[i];
+        if (b.n >= 3 && b.sumHz / b.n >= 0.9 * nominal) { full = i; break; }
+    }
+    if (full >= 0)
+        ImGui::TextColored(kGood, T(Str::FullRateFrom), Analyzer::speedBinLow(full) * 2.54 / std::max(1, s.dpiConfigured),
+                           s.dpiConfigured);
+    else
+        ImGui::TextDisabled("%s", T(Str::FullRateNone));
+    Hint(T(Str::HintRateBySpeed));
+
+    // --- Start after a pause ---
+    ImGui::Spacing();
+    SectionTitle(T(Str::WakeUp));
+    if (ImGui::BeginTable("wake", 3, ImGuiTableFlags_SizingStretchSame)) {
+        std::snprintf(buf, sizeof(buf), "%llu", (unsigned long long)a.wakeSamples);
+        Stat(T(Str::WakeMeasured), buf);
+        if (a.wakeLastHz >= 0) std::snprintf(buf, sizeof(buf), "%.0f Hz", a.wakeLastHz);
+        else std::snprintf(buf, sizeof(buf), "-");
+        Stat(T(Str::WakeLast), buf, a.wakeLastHz >= 0 ? rateColor(a.wakeLastHz) : nullptr);
+        if (a.wakeWorstHz >= 0) std::snprintf(buf, sizeof(buf), "%.0f Hz", a.wakeWorstHz);
+        else std::snprintf(buf, sizeof(buf), "-");
+        Stat(T(Str::WakeWorst), buf, a.wakeWorstHz >= 0 ? rateColor(a.wakeWorstHz) : nullptr);
+        ImGui::EndTable();
+    }
+    Hint(T(Str::HintWakeUp));
+    if (QuietButton(L(Str::ResetStability, "resetstability"))) a.resetStability();
 }
 
 } // namespace
@@ -750,58 +949,66 @@ void DrawClickTab(Analyzer& a, UiState& s) {
 void ApplyTheme(float scale) {
     ImGuiStyle& st = ImGui::GetStyle();
     st.WindowRounding = 0.0f;
-    st.ChildRounding = 10.0f;
-    st.FrameRounding = 6.0f;
-    st.PopupRounding = 6.0f;
-    st.GrabRounding = 6.0f;
-    st.TabRounding = 6.0f;
+    st.ChildRounding = 14.0f;
+    st.FrameRounding = 8.0f;
+    st.PopupRounding = 8.0f;
+    st.GrabRounding = 8.0f;
+    st.TabRounding = 8.0f;
     st.WindowPadding = ImVec2(16, 16);
-    st.FramePadding = ImVec2(10, 6);
-    st.ItemSpacing = ImVec2(10, 8);
+    st.FramePadding = ImVec2(12, 8);
+    st.ItemSpacing = ImVec2(12, 8);
     st.CellPadding = ImVec2(8, 6);
     st.WindowBorderSize = 0.0f;
     st.ChildBorderSize = 1.0f;
     st.ScaleAllSizes(scale);
 
+    // Graphite ramp: neutral surfaces, the accent only marks what matters
+    // (selected tab, pressed button, reference interval).
     ImVec4* c = st.Colors;
-    const ImVec4 bg(0.065f, 0.070f, 0.080f, 1.0f);
-    const ImVec4 panel(0.090f, 0.095f, 0.110f, 1.0f);
-    const ImVec4 frame(0.140f, 0.150f, 0.170f, 1.0f);
-    const ImVec4 frameHi(0.180f, 0.190f, 0.220f, 1.0f);
-    const ImVec4 accentDim(kAccent.x * 0.55f, kAccent.y * 0.55f, kAccent.z * 0.55f, 1.0f);
+    const ImVec4 bg(0.059f, 0.059f, 0.063f, 1.0f);     // #0f0f10
+    const ImVec4 panel(0.078f, 0.078f, 0.082f, 1.0f);  // #141415
+    const ImVec4 frame(0.137f, 0.137f, 0.145f, 1.0f);  // #232325
+    const ImVec4 frameHi(0.165f, 0.165f, 0.176f, 1.0f);
+    const ImVec4 hairline(0.93f, 0.93f, 0.93f, 0.08f);
 
-    c[ImGuiCol_Text] = ImVec4(0.92f, 0.93f, 0.95f, 1.0f);
-    c[ImGuiCol_TextDisabled] = ImVec4(0.50f, 0.53f, 0.58f, 1.0f);
+    c[ImGuiCol_Text] = ImVec4(0.93f, 0.93f, 0.93f, 1.0f);         // #ededed
+    c[ImGuiCol_TextDisabled] = ImVec4(0.52f, 0.52f, 0.545f, 1.0f); // #85858b
     c[ImGuiCol_WindowBg] = bg;
     c[ImGuiCol_ChildBg] = panel;
     c[ImGuiCol_PopupBg] = panel;
-    c[ImGuiCol_Border] = ImVec4(0.17f, 0.18f, 0.21f, 1.0f);
+    c[ImGuiCol_Border] = hairline;
     c[ImGuiCol_FrameBg] = frame;
     c[ImGuiCol_FrameBgHovered] = frameHi;
     c[ImGuiCol_FrameBgActive] = frameHi;
     c[ImGuiCol_Button] = frame;
-    c[ImGuiCol_ButtonHovered] = accentDim;
-    c[ImGuiCol_ButtonActive] = kAccent;
+    c[ImGuiCol_ButtonHovered] = frameHi;
+    c[ImGuiCol_ButtonActive] = ImVec4(0.20f, 0.20f, 0.21f, 1.0f);
     c[ImGuiCol_Header] = frame;
     c[ImGuiCol_HeaderHovered] = frameHi;
-    c[ImGuiCol_HeaderActive] = accentDim;
-    c[ImGuiCol_Separator] = ImVec4(0.17f, 0.18f, 0.21f, 1.0f);
+    c[ImGuiCol_HeaderActive] = frameHi;
+    c[ImGuiCol_Separator] = hairline;
     c[ImGuiCol_SliderGrab] = kAccent;
     c[ImGuiCol_SliderGrabActive] = kAccent;
     c[ImGuiCol_CheckMark] = kAccent;
-    c[ImGuiCol_Tab] = frame;
-    c[ImGuiCol_TabHovered] = accentDim;
-    c[ImGuiCol_TabSelected] = accentDim;
+    c[ImGuiCol_Tab] = ImVec4(0, 0, 0, 0);
+    c[ImGuiCol_TabHovered] = frame;
+    c[ImGuiCol_TabSelected] = frame;
     c[ImGuiCol_TabSelectedOverline] = kAccent;
-    c[ImGuiCol_PlotHistogram] = kAccent;
-    c[ImGuiCol_PlotHistogramHovered] = ImVec4(1, 1, 1, 1);
-    c[ImGuiCol_PlotLines] = kAccent;
-    c[ImGuiCol_TableHeaderBg] = frame;
-    c[ImGuiCol_TableRowBgAlt] = ImVec4(1, 1, 1, 0.025f);
-    c[ImGuiCol_TableBorderLight] = ImVec4(0.17f, 0.18f, 0.21f, 1.0f);
+    c[ImGuiCol_TabDimmed] = ImVec4(0, 0, 0, 0);
+    c[ImGuiCol_TabDimmedSelected] = frame;
+    c[ImGuiCol_TabDimmedSelectedOverline] = kAccent;
+    c[ImGuiCol_PlotHistogram] = ImVec4(0.30f, 0.30f, 0.32f, 1.0f);
+    c[ImGuiCol_PlotHistogramHovered] = kAccent;
+    c[ImGuiCol_PlotLines] = ImVec4(0.63f, 0.63f, 0.65f, 0.75f);
+    c[ImGuiCol_PlotLinesHovered] = kAccent;
+    c[ImGuiCol_TableHeaderBg] = ImVec4(0, 0, 0, 0);
+    c[ImGuiCol_TableRowBgAlt] = ImVec4(1, 1, 1, 0.02f);
+    c[ImGuiCol_TableBorderLight] = hairline;
+    c[ImGuiCol_TableBorderStrong] = hairline;
 }
 
 void DrawUi(Analyzer& a, UiState& s, double deltaSeconds, uint64_t droppedPackets) {
+    g_mono = s.fontMono;
     const ImGuiViewport* vp = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(vp->WorkPos);
     ImGui::SetNextWindowSize(vp->WorkSize);
@@ -846,8 +1053,9 @@ void DrawUi(Analyzer& a, UiState& s, double deltaSeconds, uint64_t droppedPacket
     a.dpiArmed = false; // re-armed by the DPI tab only while the cursor is over its pad
     if (droppedPackets)
         ImGui::TextColored(kBad, T(Str::Dropped), (unsigned long long)droppedPackets);
-    if (ImGui::BeginTabBar("tabs")) {
+    if (ImGui::BeginTabBar("tabs", ImGuiTabBarFlags_DrawSelectedOverline)) {
         if (ImGui::BeginTabItem(L(Str::TabPolling, "tab-polling"))) { DrawPollingTab(a, s); ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(L(Str::TabStability, "tab-stability"))) { DrawStabilityTab(a, s); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(L(Str::TabSensor, "tab-sensor")))   { DrawSensorTab(a, s);  ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(L(Str::TabDpi, "tab-dpi")))         { DrawDpiTab(a, s);     ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(L(Str::TabClicks, "tab-clicks")))   { DrawClickTab(a, s);   ImGui::EndTabItem(); }

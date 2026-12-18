@@ -92,7 +92,7 @@ public:
     void resetPolling();
     void resetSensor();
     void resetButtons();
-    void resetAll() { resetPolling(); resetSensor(); resetButtons(); }
+    void resetAll() { resetPolling(); resetSensor(); resetButtons(); resetStability(); }
 
 
     void histogram(int bins, double maxUs, std::vector<float>& out) const;
@@ -152,6 +152,40 @@ public:
     DpiSummary dpiSummary(double inches) const;
     double passDpi(const DpiPass& p, double inches) const;
 
+    // --- Stability ---
+    // A mouse only sends a packet when it has movement to report, so at low speed every mouse
+    // sends fewer packets. Speeds are therefore measured in counts/s (the larger of |dx| and |dy|
+    // per packet): a mouse can send at most one packet per count, so up to its nominal rate the
+    // packets per second can at most equal the speed in counts/s.
+    static constexpr int    kSpeedBins = 24;
+    static constexpr double kSpeedMin = 100.0, kSpeedMax = 200000.0; // counts/s, log scale
+    static double speedBinLow(int i); // lower edge of bin i (i = kSpeedBins gives the upper edge)
+    struct SpeedBin { double sumHz = 0; uint32_t n = 0; };
+    std::array<SpeedBin, kSpeedBins> speedBins{}; // packet rate measured in 20 ms windows, by speed
+
+    // Dropout: a pause in the packets while the mouse moves fast, after which the movement goes on
+    // at a similar speed (so the hand did not stop: the packets did).
+    uint64_t dropouts = 0;
+    double   dropoutMaxMs = 0;
+    double   dropoutLastMs = -1;
+    uint64_t disconnects = 0; // the device was removed (cable, Bluetooth, receiver)
+
+    // Start after a pause: rate in the first 300 ms after at least 1 s without movement,
+    // from the first 20 ms in which the mouse is fast enough to report in every poll.
+    uint64_t wakeSamples = 0;
+    double   wakeLastHz = -1, wakeWorstHz = -1;
+
+    // Timed test: packet rate in 100 ms steps.
+    static constexpr double kTestStepMs = 100.0;
+    double testSeconds = 10.0; // length of the timed test, set from the UI
+    void   startTest();  // also resets dropouts and disconnects, so the test stands on its own
+    void   stopTest() { testOn_ = false; }
+    bool   testRunning() const { return testOn_; }
+    double testElapsed() const; // seconds
+    std::vector<float> testRate;  // Hz of each step
+    double testLowestFastHz = -1; // lowest step rate among steps fast enough to fill every poll
+    void   resetStability();
+
 private:
     void processMotion(const MouseEvent& e);
     void processButtons(const MouseEvent& e);
@@ -193,6 +227,19 @@ private:
         double  maxDist = 0;    // farthest point from the press position
     } click_;
     void clickFinish(int64_t nowQpc); // closes the click once its window after the release is over
+
+    // Stability. All counts here are max(|dx|, |dy|) per packet.
+    void stabilityMotion(const MouseEvent& e); // called before lastMoveQpc_ is updated
+    void recordDropout(double gapMs);
+    void testAdvance(int64_t nowQpc);           // closes the test steps that are over
+    struct Window { int64_t startQpc = 0; uint32_t packets = 0; double counts = 0; };
+    Window speedWin_;   // current 20 ms window for the rate by speed
+    struct LastWindow { int64_t endQpc = 0; double speed = 0, rate = 0; } lastWin_; // last closed window
+    struct PendingDropout { bool active = false; int64_t resumeQpc = 0; double gapMs = 0, preSpeed = 0, counts = 0; } pending_;
+    struct Wake { bool active = false; int64_t firstQpc = 0; Window sub; } wake_;
+    Window  step_;           // current test step
+    bool    testOn_ = false;
+    int64_t testStartQpc_ = 0;
 
     std::deque<int64_t> lastSecond_;
     std::vector<float> scratch_;

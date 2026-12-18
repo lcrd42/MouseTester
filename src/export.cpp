@@ -117,6 +117,30 @@ bool ExportReport(const Analyzer& a, const UiState& s, const std::wstring& path)
         std::fprintf(f, "Average / max:            %.1f / %.0f counts\n",
                      a.clickMoveSum / double(a.clickMoveClicks), a.clickMoveMax);
 
+    // --- Stability ---
+    std::fprintf(f, "\n[Stability]\n");
+    std::fprintf(f, "Dropouts:                 %llu", (unsigned long long)a.dropouts);
+    if (a.dropouts) std::fprintf(f, " (longest %.1f ms)", a.dropoutMaxMs);
+    std::fprintf(f, "\nDisconnections:           %llu\n", (unsigned long long)a.disconnects);
+    if (!a.testRate.empty()) {
+        std::fprintf(f, "Test length:              %.0f s\n", a.testElapsed());
+        if (a.testLowestFastHz >= 0) std::fprintf(f, "Lowest rate (moving fast): %.0f Hz\n", a.testLowestFastHz);
+    } else {
+        std::fprintf(f, "Timed test not run.\n");
+    }
+    std::fprintf(f, "Start after a pause:      %llu measured", (unsigned long long)a.wakeSamples);
+    if (a.wakeSamples) std::fprintf(f, ", last %.0f Hz, slowest %.0f Hz", a.wakeLastHz, a.wakeWorstHz);
+    std::fprintf(f, "\nRate by speed (speed in counts/s, max(|dx|,|dy|) per packet):\n");
+    bool anyBin = false;
+    for (int i = 0; i < Analyzer::kSpeedBins; ++i) {
+        const auto& b = a.speedBins[i];
+        if (!b.n) continue;
+        anyBin = true;
+        std::fprintf(f, "  %7.0f - %7.0f: %6.0f Hz  (%u windows of 20 ms)\n", Analyzer::speedBinLow(i),
+                     Analyzer::speedBinLow(i + 1), b.sumHz / b.n, b.n);
+    }
+    if (!anyBin) std::fprintf(f, "  No data.\n");
+
     const bool ok = std::ferror(f) == 0;
     std::fclose(f);
     return ok;

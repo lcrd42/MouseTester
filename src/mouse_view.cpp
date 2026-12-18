@@ -32,11 +32,11 @@ void Glow(ImDrawList* dl, ImVec2 a, ImVec2 b, float rounding, ImDrawFlags flags,
 } // namespace
 
 void DrawMouse(ImDrawList* dl, ImVec2 pos, ImVec2 size, const MouseVisual& v, ImU32 accent) {
-    const ImU32 bodyCol    = IM_COL32(30, 32, 38, 255);
-    const ImU32 outlineCol = IM_COL32(70, 75, 88, 255);
-    const ImU32 buttonCol  = IM_COL32(44, 47, 56, 255);
-    const ImU32 grooveCol  = IM_COL32(18, 19, 23, 255);
-    const ImU32 dimCol     = IM_COL32(80, 85, 98, 255);
+    const ImU32 bodyCol    = IM_COL32(25, 25, 27, 255);
+    const ImU32 outlineCol = IM_COL32(62, 62, 66, 255);
+    const ImU32 buttonCol  = IM_COL32(35, 35, 37, 255);
+    const ImU32 grooveCol  = IM_COL32(15, 15, 16, 255);
+    const ImU32 dimCol     = IM_COL32(85, 85, 91, 255);
 
     // Mouse proportions: width w, height 1.7w
     const float w = std::min(size.x * 0.55f, size.y / 1.85f);
@@ -67,7 +67,7 @@ void DrawMouse(ImDrawList* dl, ImVec2 pos, ImVec2 size, const MouseVisual& v, Im
     const ImVec2 wA(cx - ww * 0.5f, y0 + h * 0.10f), wB(cx + ww * 0.5f, y0 + h * 0.27f);
     dl->AddRectFilled(ImVec2(wA.x - inset, wA.y - inset), ImVec2(wB.x + inset, wB.y + inset), grooveCol, ww * 0.5f);
     Glow(dl, wA, wB, ww * 0.5f, 0, accent, v.button[2]);
-    dl->AddRectFilled(wA, wB, Mix(IM_COL32(58, 62, 72, 255), accent, v.button[2]), ww * 0.5f);
+    dl->AddRectFilled(wA, wB, Mix(IM_COL32(58, 58, 62, 255), accent, v.button[2]), ww * 0.5f);
     for (float y = wA.y + ww * 0.45f; y < wB.y - ww * 0.3f; y += ww * 0.32f)
         dl->AddLine(ImVec2(wA.x + ww * 0.2f, y), ImVec2(wB.x - ww * 0.2f, y), WithAlpha(grooveCol, 0.7f), 1.5f);
 

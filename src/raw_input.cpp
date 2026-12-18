@@ -68,7 +68,7 @@ void RawInputCapture::run() {
     RAWINPUTDEVICE rid{};
     rid.usUsagePage = 0x01; // Generic Desktop
     rid.usUsage = 0x02;     // Mouse
-    rid.dwFlags = RIDEV_INPUTSINK;
+    rid.dwFlags = RIDEV_INPUTSINK | RIDEV_DEVNOTIFY; // DEVNOTIFY: WM_INPUT_DEVICE_CHANGE on connect/disconnect
     rid.hwndTarget = hwnd;
 
     ok_ = hwnd && RegisterRawInputDevices(&rid, 1, sizeof(rid));
@@ -90,6 +90,14 @@ void RawInputCapture::run() {
                 handleRawInput(reinterpret_cast<HRAWINPUT>(msg.lParam), now.QuadPart);
                 handled_.fetch_add(1, std::memory_order_relaxed);
                 DefWindowProcW(msg.hwnd, msg.message, msg.wParam, msg.lParam); // cleanup required by Windows
+            } else if (msg.message == WM_INPUT_DEVICE_CHANGE) {
+                LARGE_INTEGER now;
+                QueryPerformanceCounter(&now);
+                MouseEvent e;
+                e.qpc = now.QuadPart;
+                e.device = reinterpret_cast<HANDLE>(msg.lParam);
+                e.change = msg.wParam == GIDC_ARRIVAL ? 1 : 2;
+                if (!queue_.push(e)) dropped_.fetch_add(1, std::memory_order_relaxed);
             } else if (msg.message == WM_QUIT) {
                 quit = true;
                 break;

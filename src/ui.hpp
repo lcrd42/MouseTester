@@ -12,6 +12,7 @@
 struct UiState {
     float scale = 1.0f;
     ImFont* fontBig = nullptr;
+    ImFont* fontMono = nullptr; // figures in the statistics tables
 
     MouseVisual visual;
     int64_t seenWheelQpc = 0;

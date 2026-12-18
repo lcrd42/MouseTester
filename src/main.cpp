@@ -158,7 +158,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
         builder.BuildRanges(&glyphRanges);
     }
     const char* fontPath = "C:\\Windows\\Fonts\\segoeui.ttf";
-    const char* fontBoldPath = "C:\\Windows\\Fonts\\seguisb.ttf";
+    const char* fontLightPath = "C:\\Windows\\Fonts\\segoeuil.ttf";
+    const char* fontMonoPath = FileExists("C:\\Windows\\Fonts\\CascadiaMono.ttf") ? "C:\\Windows\\Fonts\\CascadiaMono.ttf"
+                                                                                  : "C:\\Windows\\Fonts\\consola.ttf";
     const char* fontCjkPath = "C:\\Windows\\Fonts\\msyh.ttc"; // Microsoft YaHei, for Chinese
     if (FileExists(fontPath)) {
         io.Fonts->AddFontFromFileTTF(fontPath, 17.0f * scale, nullptr, glyphRanges.Data);
@@ -168,7 +170,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
             cjk.MergeMode = true;
             io.Fonts->AddFontFromFileTTF(fontCjkPath, 17.0f * scale, &cjk, glyphRanges.Data);
         }
-        ui.fontBig = io.Fonts->AddFontFromFileTTF(FileExists(fontBoldPath) ? fontBoldPath : fontPath, 40.0f * scale);
+        ui.fontBig = io.Fonts->AddFontFromFileTTF(FileExists(fontLightPath) ? fontLightPath : fontPath, 52.0f * scale);
+        if (FileExists(fontMonoPath)) ui.fontMono = io.Fonts->AddFontFromFileTTF(fontMonoPath, 16.0f * scale);
     } else {
         ImFontConfig cfg;
         cfg.SizePixels = 13.0f * scale;

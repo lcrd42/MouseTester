@@ -18,6 +18,7 @@ struct MouseEvent {
     uint16_t buttonFlags = 0;  // RI_MOUSE_*
     int16_t  wheel = 0;        // vertical wheel (120 = one notch)
     int16_t  hwheel = 0;       // horizontal wheel / tilt
+    uint8_t  change = 0;       // not a packet: 1 = device added, 2 = device removed (WM_INPUT_DEVICE_CHANGE)
 };
 
 // Raw Input capture on a dedicated high-priority thread.
